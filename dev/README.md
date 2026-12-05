@@ -28,9 +28,20 @@ colors and how to reproduce a native stylesheet replacement.
 The [Nginx Proxy Manager setup](nginx-proxy-manager/README.md) uses the official
 startup script and includes browser checks for theme variables and UI states.
 
+The [Sonarr setup](sonarr/README.md) runs v4 and the v5 beta side by side through
+the checkout's Docker mod. It has a seed script, a screenshot script that can swap
+theme options per request, and a selector audit that checks theme.park's class
+selectors against an app's UI build. Its notes explain the separate v5 base file.
+
 The [Jellyfin setup](jellyfin/README.md) uses synthetic movies, built-in Custom CSS,
 and nginx subfiltering for the dashboard. Its notes cover the Jellyfin 12 palette
 and table backgrounds that do not follow the app's CSS variables.
+
+The [SABnzbd setup](sabnzbd/README.md) uses the Docker mod and fake news
+servers, so the queue, History and Warnings fill without a Usenet account.
+Its sweep script screenshots every main view, modal and Config page. Its notes
+cover the Glitter 5 `--clr-*` variables, which keep Glitter Light's colors
+wherever the base CSS leaves them unmapped.
 
 ## Development logins
 
@@ -120,7 +131,7 @@ publishing changes.
    credentials and private data out of tracked files. If an app needs an
    existing instance or user-provided access, record that requirement.
 4. Confirm local CSS and assets load, reproduce the bug, and capture the
-   original appearance before editing. Record unrelated existing defects.
+   original appearance before editing. Note any other defects you see.
 5. Inspect DOM and computed styles, compare upstream changes when useful, and
    make the smallest appropriate source change using theme variables.
 6. Reload through the real injection method. Exercise relevant states such as
@@ -206,6 +217,18 @@ or transparent areas that reveal the page instead of the dialog.
 Check which element actually scrolls. A phone layout may scroll the document
 instead of the modal body. Confirm that the scroll position changed.
 
+A fixed background lines up with the page only while no ancestor has a
+`transform`, `filter` or `will-change: transform`. If one does, Chromium sizes
+the background to the element instead of the viewport, and a gradient shows a seam.
+Sonarr v5's sidebar has an identity transform. Check the element's ancestors
+before relying on `background-attachment: fixed` for a seamless surface.
+
+`--transparency-light-*` values vanish on light palettes such as Catppuccin Latte,
+and borders or checkboxes built from them disappear. Mixing lines and hover fills
+from `--text` with `color-mix(in srgb, var(--text) 12%, transparent)` keeps them
+visible on light and dark palettes. Check at least one light community palette
+when you add translucent borders.
+
 Wait for stylesheet loads, fonts, and modal animations before taking screenshots.
 When switching themes in the browser, reload the final setup through its normal
 injection method as well. Inspect the screenshots after the computed-style checks.
@@ -222,11 +245,24 @@ the image URL and the rectangle selected by each state's background position.
 
 ## Defects found while investigating
 
-App updates often affect more than the component named in an issue. Inspect
-nearby controls and at least one other use of a shared component. Keep a short
-record of each additional defect, its reproduction steps, and whether it is
-part of the current fix. Tell the maintainer about remaining defects rather
-than treating them as covered by the original issue.
+Fix the theme bugs you find along the way, not only the one in the report.
+The maintainer asked for this. App updates often break more than the
+component named in an issue, and the setup is already running.
+
+Inspect nearby controls and at least one other use of a shared component.
+For an app with a sweep script, run it over the main views, modals and
+settings pages before and after the fix. A theme bug is something theme.park
+causes or fails to cover, such as an unmapped app color variable, a hardcoded
+light color under light theme text, or a control that becomes hard to see.
+Leave native app behavior alone, such as an empty placeholder option, even if
+it looks odd.
+
+Each fix still needs the same checks as the reported bug, including the
+background checks and before/after screenshots. Keep a short record of each
+defect, its cause, and whether the patch fixes it. List them separately from
+the reported bug in the summary and PR description. If a fix is risky, needs
+a design decision, or belongs in another app's CSS, report it to the
+maintainer instead of guessing.
 
 Save reusable navigation and debugging notes in the app README. Keep screenshots
 and detailed results in the ignored artifact directory. A useful note names the
@@ -307,6 +343,14 @@ classes such as `mantine-Button-root`. Check the app's theme provider and render
 DOM before treating generated CSS-module names as a support blocker. Prefer
 public component classes, state attributes and semantic containers. Document any
 module-name prefix you still need in the app README.
+
+A build tool change can rename every CSS module class without changing the
+component names. Sonarr v5 moved from webpack to Vite, and `PageHeader-logo-a1b2c`
+became `PageHeader-module_logo_a1b2c`. The base CSS still loaded, but almost no
+`[class*="Component-name-"]` selector matched. If an app update ships a new asset
+layout, such as `/assets/index-<hash>.css`, run
+[selector-audit.py](sonarr/selector-audit.py) against the old and new UI builds
+before debugging individual screens.
 
 Check for collisions between theme variables and the component library's local
 variables. Bazarr's `--button-color` means text color in Mantine and background
